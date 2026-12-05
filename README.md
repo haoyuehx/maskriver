@@ -6,6 +6,7 @@ MaskRiver 是独立开发的 Go 数据脱敏与敏感信息治理项目，面向
 
 - **官网与演示：** https://haoyuehx.github.io/maskriver/
 - **稳定版：** [v1.0.1](https://github.com/haoyuehx/maskriver/releases/tag/v1.0.1)（Linux amd64）
+- **开发版本：** v1.1.0 候选（main，尚未发行；[验收记录](docs/releases/v1.1.0-acceptance.md)）
 - **许可：** MIT
 
 面向 **2026 开源行业解决方案创新赛 · 开源基础软件与解决方案赛道** 的参赛作品。当前发行包只构建 linux/amd64；其他 Linux 架构无发行包，仅部分目标在 CI 交叉编译，未运行测试。
@@ -23,9 +24,20 @@ MaskRiver 是独立开发的 Go 数据脱敏与敏感信息治理项目，面向
 - **敏感信息识别** —— 上下文与格式规则结合，覆盖 Email、URL、IP、UUID、中国身份证/手机号/银行卡/USCC/日期/城市/姓名/地址等 13 类规则；证据不足时保留 `UNKNOWN`，不当作安全结论。
 - **安全审批** —— Ed25519 签名记录与精确 Plan 绑定；`--apply` 还需要 `--approved`、部署 trust file、历史目录和有效审批记录。
 - **确定性脱敏** —— 支持格式约束替换与确定性 HMAC 策略，覆盖文本、数字、日期等多种字段类型。
-- **严格验证** —— 全量无截断扫描、双向键集、行数、Schema、计划字段与适配器完整性检查；失败即 fail-closed。
+- **严格验证** —— 全量无截断扫描、双向键集、行数、Schema、计划字段、计划外字段不变性与适配器完整性检查；失败即 fail-closed。
 - **有界流式处理** —— SQLite-only 的分批读取、批次事务、资源预算与 Outbox 回执。
 - **Checkpoint / Resume** —— Linux amd64 本地 SQLite 的中断恢复、只读 `status`、显式 `--resume` 与幂等重放。
+
+## v1.1.0 新增成果（源码）
+
+| 功能 | 说明 |
+| --- | --- |
+| 中文姓名识别 | 改进普通短文本误报与人员角色字段识别；固定 20 例评估 TP=8、FP=0、FN=0，非生产准确率 |
+| SQLite UNIQUE 邮箱 | `mask --sqlite-unique-email` 显式启用，默认关闭；单表单列非空文本、fake_email@1、最多 1000 行及 512 KiB 初始数据库，整表单事务 |
+| 严格验证 | 对计划表按主键对齐，检查未选字段不变，缺失或冲突失败 |
+| JSON 报告 | `validate --strict --format json`，stdout 输出单个版本化对象，非通过返回非零退出码 |
+
+UNIQUE 路径保留签名审批、原有约束、候选碰撞检测及整批回滚，不适用于 MySQL、Streaming 或 Resume。详见 [Quick Start](docs/guides/quickstart.md)。
 
 ## 工作流程
 
@@ -93,7 +105,10 @@ SQLite 快速开始见 [Quick Start](docs/guides/quickstart.md)；MySQL 见 [MyS
 
 ## 验证与测试证据
 
-- 最终 `main` CI：Ubuntu/Windows/macOS 格式、测试、vet；Ubuntu race；隔离 MySQL 8.0.46 fixture/adapter/CLI；确定性发行包；bench 与 phase3-stress。
+- v1.1.0 候选：四项开题任务 #112–#115 均已完成，PR #122 完成分支集成，PR #123 的 7 项 CI 全部通过；[验收与发布门禁](docs/releases/v1.1.0-acceptance.md)。
+- 历史 SQLite Runner 规模测试：42 次合成实验全部通过验证；单 Worker 1 万、10 万、100 万行完整流程分别为 2.121、15.180、145.856 秒（前两者为中位数，百万行为单次），最大采样 RSS 37.3 MiB。详见 [性能报告](docs/performance.md)，非 v1.1.0 新测结果。
+
+- 历史及候选版本 CI 覆盖：Ubuntu/Windows/macOS 格式、测试、vet；Ubuntu race；隔离 MySQL 8.0.46 fixture/adapter/CLI；确定性发行包；bench 与 phase3-stress。
 - M3-1：strict 完整性、Writer NULL 语义、审批时钟偏差；独立 Architecture/Security/QA PASS。
 - M3-2：真实 MySQL CLI E2E；独立 Architecture/Security/QA PASS。
 - M3-4：345 个生成式检测 case（210 正/135 负）与 5×100 脱敏不变量；仅合成评测，不是生产准确率。
