@@ -28,7 +28,7 @@ The bench workflow archives `raw.txt`, `environment.txt`, `results.csv`, `result
 
 ## Phase-5 real SQLite Runner scale evidence (2026-10-19)
 
-[The reproducible phase-5 report](perf/issue13-phase5-20261019-final/summary.md) records 42 real-SQLite Runner trials at 10k/100k/1M synthetic rows, workers 1/2/4/8/16 where repetitions were budgeted, fixed BatchSize 64, per-stage timings, rows/s, sampled process resources, SQL pool closure, receipt counts, source immutability and independent Validate/aggregate checks. It is **Runner API coverage, not CLI scale E2E**, and its sequential/instrumented measurements do not establish a production speedup. The 1M cases were single samples. Receipt slice capacity grows with total batches, so these runs do not prove the strict batch×workers memory bound. No production optimization or default change was justified. Issue #13 remains open.
+[The reproducible phase-5 report](perf/issue13-phase5-20261019-final/summary.md) records 42 real-SQLite Runner trials at 10k/100k/1M synthetic rows, workers 1/2/4/8/16 where repetitions were budgeted, fixed BatchSize 64, per-stage timings, rows/s, sampled process resources, SQL pool closure, receipt counts, source immutability and independent Validate/aggregate checks. It is **Runner API coverage, not CLI scale E2E**, and its sequential/instrumented measurements do not establish a production speedup. The 1M cases were single samples. Receipt slice capacity grows with total batches, so these runs do not prove the strict batch×workers memory bound. No production optimization or default change was justified. This was the historical phase-5 conclusion; #13 has since been closed, but these measurement limitations still apply.
 
 ## Verification commands
 
@@ -43,7 +43,7 @@ go test -run '^$' -fuzz '^FuzzMaskBatchDeterminism$' -fuzztime=10s -parallel=2 .
 
 The benchmark CI also runs bounded fuzz targets for CN identity/card/USCC checksum invariants using only synthetic seeds. Fuzz coverage does **not** prove global PII-format correctness.
 
-## Remaining Issue #13 acceptance
+## Historical Issue #13 measurement limitations
 
 - Full-scale **SQLite CLI** comparisons remain unmeasured: phase 5 exercises the Runner API and existing CLI tests are not a 10k–1M performance matrix. A MySQL 8.0.46 CLI path now exists and has isolated CI E2E evidence; no MySQL CLI performance benchmark is claimed.
 - Statistically repeated 1M trials, uninstrumented workload comparison, native Windows/macOS runtime performance, additional sustained lock/WAL/cancellation metrics, and evidence that total memory is strictly bounded by batch × workers (receipt capacity currently grows with batch count).
@@ -63,3 +63,12 @@ for the interrupted process and 37.9 MiB for resume, and the A/B ordered-email
 SHA-256 matched. Resume re-verifies the committed prefix and uncommitted suffix,
 so it is not a cheap cursor seek. These are single-machine synthetic samples, not
 production throughput; the scale test is opt-in and not part of CI.
+
+## v1.1.0 candidate evidence (2026-12-05)
+
+[PR #123 bench and phase3-stress](https://github.com/haoyuehx/maskriver/actions/runs/47529701048)
+passed both checks. These results establish CI regression coverage, not a new
+million-row throughput measurement. The 2026-10-19 and 2026-10-21 measurements
+above remain historical baselines; do not extrapolate the bounded UNIQUE email
+path to those scales (it is limited to 1000 rows and a 512 KiB initial database).
+See [candidate acceptance](releases/v1.1.0-acceptance.md).
