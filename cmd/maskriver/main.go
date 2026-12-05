@@ -115,7 +115,7 @@ func execute(args []string, stdout, stderr io.Writer, state *outputState) int {
 	var trustFile, historyDir string
 	var reviewerKeyID, reviewerKeyFile, reviewerID string
 	var validFor time.Duration
-	var apply, strict, streaming, resume bool
+	var apply, strict, streaming, resume, uniqueEmail bool
 	var budgetFile, runID string
 	var receiptPage int
 	var operationTimeout time.Duration
@@ -144,6 +144,7 @@ func execute(args []string, stdout, stderr io.Writer, state *outputState) int {
 	}
 	if command == "mask" {
 		flags.BoolVar(&apply, "apply", false, "explicitly request writes after full preview")
+		flags.BoolVar(&uniqueEmail, "sqlite-unique-email", false, "opt in to bounded SQLite single-column UNIQUE fake_email masking")
 		flags.BoolVar(&streaming, "streaming", false, "use the explicit m2-stream-v1 transaction/outbox path")
 		flags.BoolVar(&resume, "resume", false, "resume an existing m2-recovery-v1 run (requires --streaming --apply --run-id)")
 		flags.StringVar(&trustFile, "trust-file", "", "deployment-provisioned reviewer trust file (required with --apply)")
@@ -238,6 +239,9 @@ func execute(args []string, stdout, stderr io.Writer, state *outputState) int {
 	}
 	cfg.Strategy = contracts.StrategyRef{ID: strategy, Version: "1"}
 	cfg.KeyID = keyID
+	if uniqueEmail && (cfg.Dialect != contracts.SQLite || streaming || resume || strategy != "fake_email" || len(cfg.ResolvedScopes()) != 1) {
+		return fail(stderr, 2)
+	}
 	if command == "mask" && apply && !cfg.Approved {
 		return fail(stderr, 2) // rule classification alone never grants writes
 	}
@@ -322,6 +326,9 @@ func execute(args []string, stdout, stderr io.Writer, state *outputState) int {
 		return fail(stderr, 1)
 	}
 	defer engine.Close()
+	if uniqueEmail {
+		engine.SetSQLiteUniqueEmailEnabled(true)
+	}
 	if command == "scan" {
 		report, err := engine.Scan(ctx, contracts.ScanRequest{})
 		if err != nil {
