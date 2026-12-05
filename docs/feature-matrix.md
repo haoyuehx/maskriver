@@ -61,14 +61,23 @@ China-first 的 13 种检测规则由 PR #20（Issue #6）实现；其规则是�
 | cn_postal_code | 六位格式及邮编列上下文；不验证真实投递区域 | 已实现（有界） | #6 / PR #20 |
 | cn_uscc | 18 位统一社会信用代码，有限登记类别/区划与 MOD31 校验 | 已实现（有限区划） | #6 / PR #20 |
 | cn_city | 自建有限城市/省份别名映射，中文与拼音，需字段上下文 | 已实现（有限词表） | #6 / PR #20 |
-| cn_person_name | 常见单姓、复姓及汉字形状，需姓名字段上下文；误报显著 | 部分实现（实验性） | #6 / PR #20 |
+| cn_person_name | 有界姓名规则；改进普通短文本误报及人员角色字段识别 | 已实现（有界；仍需生产评估） | #112 / PR #116、#119 |
 | cn_address | 有序中文地址片段、道路/门牌标记，需字段上下文 | 已实现（有界） | #6 / PR #20 |
 | cn_date | 合法年-月-日、年/月/日、中文年月日和 typed Date；不识别自由文本及 MDY/DMY 字符串 | 已实现（有界） | #6 / PR #20 |
 | UNKNOWN 不等于非敏感 | 样本不足、覆盖外、冲突或不确定不得自动授权写入 | 已实现（检测组件） | #6 / PR #20 |
 | 扫描错误 fail-closed 与非零退出 | `runner.Scan` 在 Describe/Sample 故障与中途取消时整体失败；CLI 扫描不完整退出 1 并输出脱敏拒绝信息；证据见 `TestScanFailsClosedOnEvidenceSeamError`、`TestCLIScanFailureExitsNonZeroWithoutWrite`；MySQL CLI 复用同一 fail-closed 路径，真实 8.0.46 作业执行 | 已实现（SQLite + MySQL 8.0.46 CLI） | #9 / #86 |
 | 可选外部/本地 LLM 辅助分类 | 默认关闭；不得外发样本 | 未实现 | 不在 M1/M2 承诺内 |
 
-**评估证据与局限**：`internal/detect/eval_test.go` 使用 74 条自编合成 `(value, column)` 样本（38 正、36 负；8 条超出既定覆盖范围），以 `MinSamples=1` 独立检验规则/列上下文，**并非生产默认 20 样本的整列检测效果，也不是独立留出测试**。本次测得 `cn_person_name` TP=3、FP=3、FN=1，Precision=0.500、Recall=0.750、F1=0.600；包含普通词误报。部署前必须扩展独立标注数据、开展人工审核，不得默认用它批准 Apply。身份证/信用代码格式校验不是身份或登记真实性验证。规则列表不意味着覆盖一切行政区划、号码段、姓名和地址。原北美 SSN/US ZIP/NANP 等规则不属于本次 China-first 组件交付。
+**评估证据与局限**：`internal/detect/eval_test.go` 使用 74 条自编合成 `(value, column)` 样本（38 正、36 负；8 条超出既定覆盖范围），以 `MinSamples=1` 独立检验规则/列上下文，**并非生产默认 20 样本的整列检测效果，也不是独立留出测试**。历史基线测得 `cn_person_name` TP=3、FP=3、FN=1，Precision=0.500、Recall=0.750、F1=0.600；包含普通词误报。#112 后固定 20 例 TP=8、FP=0、FN=0，原基线 FP=10；74 例姓名子集 TP=3、FP=0、FN=1，345 例留出集未受影响。部署前必须扩展独立标注数据、开展人工审核，不得默认用它批准 Apply。身份证/信用代码格式校验不是身份或登记真实性验证。规则列表不意味着覆盖一切行政区划、号码段、姓名和地址。原北美 SSN/US ZIP/NANP 等规则不属于本次 China-first 组件交付。
+
+## SQLite UNIQUE 邮箱（v1.1.0 候选）
+
+| 能力 | 范围 | 状态 |
+| --- | --- | --- |
+| 显式 CLI opt-in | `mask --sqlite-unique-email`，单表单列非空非主键文本、BINARY、fake_email@1；最多 1000 行及 512 KiB 初始主库，整表单事务 | 已实现（#113 / PR #121、#123） |
+| 安全门禁 | 默认关闭、签名审批、候选碰撞与占用检查、保留 UNIQUE、错误整批回滚；拒绝 streaming/resume/MySQL | 真实 SQLite runner 与 CLI 回归通过 |
+
+见 [候选验收记录](releases/v1.1.0-acceptance.md)。
 
 ## 脱敏策略
 
@@ -113,7 +122,7 @@ M1 首批切片（`null` / `blank` / `redact` / `format_random` / `fake_email`�
 | 功能 | 说明 / 边界 | 状态 | 目标 |
 |---|---|---|---|
 | 策略优先级与未知策略拒绝 | 审核结论 > 列级 > 规则级 > 默认；未知即失败 | 计划中 | M1/go-mask |
-| typed 输出、未变化结果拒绝 | 首批纯策略针对合法 Kind 输出或 fail-closed，非空未变化拒绝；目标 Schema 约束由 runner preflight 拒绝 UNIQUE/CHECK/FK/触发器等冲突，并由 verify 复核 | 部分实现（组件 + runner 门禁） | #7 / PR #24、#9 |
+| typed 输出、未变化结果拒绝 | 首批纯策略针对合法 Kind 输出或 fail-closed，非空未变化拒绝；目标 Schema 约束由 runner preflight 拒绝不支持的 UNIQUE/CHECK/FK/触发器等冲突（#113 有界 UNIQUE 邮箱例外），并由 verify 复核 | 部分实现（组件 + runner 门禁） | #7 / PR #24、#9 |
 | 显式列级 NULL 标记 | 仅精确列生效，先于映射，不写映射 | 计划中 | M1/go-mask |
 | 策略/词典注册与来源审核 | 新词典必须单独审核来源与许可 | 计划中 | M1/go-mask |
 | 确定性：同输入同 scope 同输出 | HMAC 绑定 typed 输入/策略 ID+Version/scope/normalization/keyID；不承诺无碰撞或第三方兼容 | 部分实现（组件） | #7 / PR #24 |
@@ -123,7 +132,7 @@ M1 首批切片（`null` / `blank` / `redact` / `format_random` / `fake_email`�
 | 默认隐藏预览值 | 原值显示开关须单独评审，不默认实现 | 计划中 | M1/Main |
 | 审核历史：签名审批、审核人标签、过期、撤销 | Ed25519 记录绑定 Plan、digest、strategy/key_id 与有序 scope；过期、未来签发、撤销、同 plan 多记录均拒绝（`internal/history/*_test.go`、`TestE2EDecisionBoundFieldChangesRefused`）；`ReviewerID` 是自填标签；无 CSV、导入导出与防回滚 | 部分实现（本地签名存储） | #9/#11 |
 | 历史导入/导出、回写与冲突检测 | 回写须备份与冲突检查 | 未实现 | 后续增量 |
-| 结构化报告与退出码 | CLI 退出码 0/1/2 与脱敏计数摘要已测（`TestCLIArguments`、`TestCLIApplySummaryIsSanitized`）；无 JSON/CSV 结构化报告 | 部分实现（退出码） | M1/Main |
+| 结构化报告与退出码 | `validate --format json` 输出 maskriver.validate.v1 单对象、状态和计数；失败非零退出，不含原值或键 | 已实现（验证 JSON；无 CSV） | #115 / PR #117、#118 |
 
 ## 完整性校验
 
@@ -135,7 +144,7 @@ M1 首批切片（`null` / `blank` / `redact` / `format_random` / `fake_email`�
 | 行数校验 | Count 对比，双向键集逐项核对，数量不一致失败；fake Reader 组件与真实 SQLite 多表 CLI 已测，M3-2 在真实 MySQL 8.0.46 CLI 中通过 | 已实现（组件 + SQLite/MySQL CLI） | #8 / #86 |
 | schema 校验：列类型/PK/索引/FK/unique/check | `schemasMatch` 比较列名/类型/NULL/长度/精度/比例、PK、索引、unique、FK、CHECK，并要求对应 `SchemaCoverage`；`schema_coverage_test.go` 覆盖，真实 SQLite CLI 已验证含 CHECK/索引的表；触发器不在 verify 内，由 runner preflight 拒绝 | 已实现（组件 + SQLite CLI） | #8 / PR #33 |
 | triggers/grants 校验 | runner preflight 拒绝任何触发器与入向 FK；verify 不做触发器校验，grants 需驱动能力支持 | 部分实现（触发器拒绝） | 后续评估 |
-| 主键对齐逐值完整性校验 | 基于冻结 Plan，双向 keyset 流式合并，已选敏感列未变化失败，字段缺失/类型/NULL 转换失败 | 已实现（fake Reader 组件） | #8 / PR #32、#33 |
+| 主键对齐逐值完整性校验 | 基于冻结 Plan，双向 keyset 流式合并，已选敏感列未变化失败，字段缺失/类型/NULL 转换失败；strict 对计划表未选字段逐值比较 | 已实现（组件及 SQLite CLI 回归） | #8 / PR #32、#33；#114 / PR #120、#122、#123 |
 | 无键/限量覆盖/strict 模式 | RowLimit=0 有界分页全量；正数为总行预算，截断/无主键证据/分页异常不得 PASS。M3-1 起 strict 要求 `RowLimit=0`、拒绝 Warning，并要求每张计划表在源/目标通过适配器 `IntegrityCheck`；SQLite 已实现 `quick_check`+数据库级 `foreign_key_check`；M3-2 的 MySQL 实现要求 `CHECK TABLE` 每行均为 `status/OK`，并对触及计划表的每个 FK 执行 orphan 查询，任一失败即 fail closed。证据：`TestStrictRequiresFullScanAndIntegrityCapability`、`TestStrictIntegrityFailureIsNotPass`、`TestSQLiteIntegrityCheckDetectsForeignKeyViolation`、`TestMySQLCLIWorkflow` | 已实现（SQLite + MySQL 8.0.46 严格语义） | #8 / #33；#86 |
 | 测试数据忽略、采样上限、形状遮蔽 | 忽略策略须显式审核 | 计划中 | M1/go-verify |
 | 稳定公共库 API | `pkg/contracts` 仅内部协作冻结，非稳定外部 SDK | 未实现 | 待契约稳定后评估 |
