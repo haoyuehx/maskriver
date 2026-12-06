@@ -27,3 +27,5 @@ if [[ "$SHA_A" != "$SHA_B" ]]; then
 fi
 scripts/verify-release.sh "$A" --version "$VERSION" --commit "$SHA" --sha256 "$SHA_A" --allow-untagged
 echo "reproducible archive: $SHA_A"
+# Exercise the actual packaged binary, including the v1.1.0 regressions.
+python3 scripts/release-smoke.py --package "$ROOT/a/maskriver-v$VERSION-linux-amd64" --work "$ROOT/smoke"
