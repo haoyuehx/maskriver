@@ -156,6 +156,61 @@ def main():
     if emails(source) == emails(target_m1):
         raise SystemExit("FAIL: M1 target was not masked")
 
+    print("== v1.1 UNIQUE email and strict JSON validation ==")
+    unique_source = os.path.join(work, "unique-source.db")
+    unique_target = os.path.join(work, "unique-target.db")
+    with sqlite3.connect(unique_source) as db:
+        db.execute("CREATE TABLE people (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, note TEXT NOT NULL)")
+        db.executemany("INSERT INTO people VALUES (?, ?, 'keep')",
+                       [(i, f"unique{i}@example.invalid") for i in range(1, 21)])
+    shutil.copyfile(unique_source, unique_target)
+    unique_before = sha256(unique_source)
+    unique_plan = [
+        "--source", unique_source, "--target", unique_target,
+        "--scope", "people.email", "--strategy", "fake_email",
+        "--key-id", "smoke-key", "--min-samples", "1",
+    ]
+    preview = ["mask"] + unique_plan + ["--key-file", key_file]
+    opt = ["--sqlite-unique-email"]
+    apply = preview + review[:4] + ["--approved", "--apply"]
+    run_fail(binary, preview, "operation refused or incomplete")
+    run(binary, preview + opt)
+    if sha256(unique_target) != unique_before:
+        raise SystemExit("FAIL: UNIQUE preview modified the target")
+    run(binary, apply + opt, expect=1)
+    run(binary, ["approve"] + unique_plan + review)
+    run(binary, apply, expect=1)
+    if sha256(unique_target) != unique_before:
+        raise SystemExit("FAIL: refused UNIQUE apply modified the target")
+    run(binary, apply + opt)
+    validation = ["validate"] + unique_plan + ["--key-file", key_file, "--strict", "--format", "json"]
+    def json_verdict(expected_code, expected_status):
+        proc = subprocess.run([binary] + validation, capture_output=True, text=True)
+        report = json.loads(proc.stdout)
+        if (proc.returncode != expected_code or report["status"] != expected_status
+                or report["schema_version"] != "maskriver.validate.v1"
+                or not report["strict"]):
+            raise SystemExit("FAIL: unexpected JSON validation verdict")
+        return report
+    if not json_verdict(0, "pass")["complete"]:
+        raise SystemExit("FAIL: incomplete UNIQUE validation")
+    if sha256(unique_source) != unique_before:
+        raise SystemExit("FAIL: UNIQUE source modified")
+    original = emails(unique_source)
+    masked = emails(unique_target)
+    if len(masked) != 20 or len(set(masked)) != 20 or any(a == b for a, b in zip(original, masked)):
+        raise SystemExit("FAIL: UNIQUE masking invariant violated")
+    with sqlite3.connect(unique_target) as db:
+        try:
+            db.execute("INSERT INTO people SELECT 21,email,note FROM people WHERE id=1")
+        except sqlite3.IntegrityError:
+            pass
+        else:
+            raise SystemExit("FAIL: UNIQUE constraint lost")
+        db.execute("UPDATE people SET note='changed' WHERE id=1")
+    json_verdict(1, "fail")
+    print("UNIQUE masking and strict JSON tamper detection passed")
+
     print("== WAL target refusal (v1.0.1 fail-closed regression) ==")
     target_wal = os.path.join(work, "target-wal.db")
     shutil.copyfile(source, target_wal)
