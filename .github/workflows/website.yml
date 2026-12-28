@@ -1,16 +1,12 @@
-name: Website
+name: Website checks
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'website/**'
-      - '.github/workflows/website.yml'
+  workflow_call:
   pull_request:
     paths:
       - 'website/**'
       - '.github/workflows/website.yml'
-  workflow_dispatch:
+      - '.github/workflows/website-deploy.yml'
 
 permissions:
   contents: read
@@ -58,36 +54,3 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: website/dist
-
-  deploy:
-    name: Deploy GitHub Pages
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-      contents: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v4
-      - name: Post-deploy smoke test
-        run: |
-          base='https://haoyuehx.github.io/maskriver'
-          for attempt in $(seq 1 12); do
-            code=$(curl -sS -o /tmp/site.html -w '%{http_code}' --http1.1 "$base/") || true
-            [ "$code" = "200" ] && break
-            sleep 10
-          done
-          test "$code" = "200"
-          grep -q 'MaskRiver' /tmp/site.html
-          test "$(curl -sS -o /dev/null -w '%{http_code}' --http1.1 -r 0-1023 "$base/media/maskriver-demo-v2.mp4")" = "206"
-          test "$(curl -sS -o /dev/null -w '%{http_code}' --http1.1 "$base/og-image.png")" = "200"
