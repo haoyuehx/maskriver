@@ -1,5 +1,5 @@
 export const GITHUB = 'https://github.com/haoyuehx/maskriver';
-export const VERSION = 'v1.0.1';
+export const VERSION = 'v1.1.0';
 export const RELEASE = `https://github.com/haoyuehx/maskriver/releases/tag/${VERSION}`;
 export const DOWNLOAD = `https://github.com/haoyuehx/maskriver/releases/download/${VERSION}/maskriver-${VERSION}-linux-amd64.tar.gz`;
 export const CHECKSUMS = `https://github.com/haoyuehx/maskriver/releases/download/${VERSION}/SHA256SUMS`;

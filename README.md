@@ -5,8 +5,7 @@
 MaskRiver 是独立开发的 Go 数据脱敏与敏感信息治理项目，面向开发、测试与数据共享场景。它把敏感字段识别、只读预览、Ed25519 审批、执行脱敏、严格验证与本地故障恢复组织成一条可追踪的 CLI 工作流。
 
 - **官网与演示：** https://haoyuehx.github.io/maskriver/
-- **稳定版：** [v1.0.1](https://github.com/haoyuehx/maskriver/releases/tag/v1.0.1)（Linux amd64）
-- **开发版本：** v1.1.0 候选（main，尚未发行；[验收记录](docs/releases/v1.1.0-acceptance.md)）
+- **稳定版：** [v1.1.0](https://github.com/haoyuehx/maskriver/releases/tag/v1.1.0)（Linux amd64）
 - **许可：** MIT
 
 面向 **2026 开源行业解决方案创新赛 · 开源基础软件与解决方案赛道** 的参赛作品。当前发行包只构建 linux/amd64；其他 Linux 架构无发行包，仅部分目标在 CI 交叉编译，未运行测试。
@@ -28,7 +27,7 @@ MaskRiver 是独立开发的 Go 数据脱敏与敏感信息治理项目，面向
 - **有界流式处理** —— SQLite-only 的分批读取、批次事务、资源预算与 Outbox 回执。
 - **Checkpoint / Resume** —— Linux amd64 本地 SQLite 的中断恢复、只读 `status`、显式 `--resume` 与幂等重放。
 
-## v1.1.0 新增成果（源码）
+## v1.1.0 新增功能
 
 | 功能 | 说明 |
 | --- | --- |
@@ -81,14 +80,14 @@ MaskRiver 提供 CLI 工作流，官网可交互展示其主要处理步骤。
 
 ## 安装与 Quick Start
 
-从 [v1.0.1 Release](https://github.com/haoyuehx/maskriver/releases/tag/v1.0.1) 下载 Linux amd64 包，先验证归档 SHA-256：
+从 [v1.1.0 Release](https://github.com/haoyuehx/maskriver/releases/tag/v1.1.0) 下载 Linux amd64 包，先验证归档 SHA-256：
 
 ```sh
-curl -LO https://github.com/haoyuehx/maskriver/releases/download/v1.0.1/maskriver-v1.0.1-linux-amd64.tar.gz
-curl -LO https://github.com/haoyuehx/maskriver/releases/download/v1.0.1/SHA256SUMS
+curl -LO https://github.com/haoyuehx/maskriver/releases/download/v1.1.0/maskriver-v1.1.0-linux-amd64.tar.gz
+curl -LO https://github.com/haoyuehx/maskriver/releases/download/v1.1.0/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar -xzf maskriver-v1.0.1-linux-amd64.tar.gz
-cd maskriver-v1.0.1-linux-amd64
+tar -xzf maskriver-v1.1.0-linux-amd64.tar.gz
+cd maskriver-v1.1.0-linux-amd64
 ./maskriver --version
 ./maskriver --help
 ```
@@ -105,17 +104,17 @@ SQLite 快速开始见 [Quick Start](docs/guides/quickstart.md)；MySQL 见 [MyS
 
 ## 验证与测试证据
 
-- v1.1.0 候选：四项开题任务 #112–#115 均已完成，PR #122 完成分支集成，PR #123 的 7 项 CI 全部通过；[验收与发布门禁](docs/releases/v1.1.0-acceptance.md)。
+- v1.1.0 已发布，包含 #112–#115 四项改进。见[发行说明](docs/releases/v1.1.0.md)和[验收记录](docs/releases/v1.1.0-acceptance.md)。
 - 历史 SQLite Runner 规模测试：42 次合成实验全部通过验证；单 Worker 1 万、10 万、100 万行完整流程分别为 2.121、15.180、145.856 秒（前两者为中位数，百万行为单次），最大采样 RSS 37.3 MiB。详见 [性能报告](docs/performance.md)，非 v1.1.0 新测结果。
 
-- 历史及候选版本 CI 覆盖：Ubuntu/Windows/macOS 格式、测试、vet；Ubuntu race；隔离 MySQL 8.0.46 fixture/adapter/CLI；确定性发行包；bench 与 phase3-stress。
+- CI 覆盖：Ubuntu/Windows/macOS 格式、测试、vet；Ubuntu race；隔离 MySQL 8.0.46 fixture/adapter/CLI；确定性发行包；bench 与 phase3-stress。
 - M3-1：strict 完整性、Writer NULL 语义、审批时钟偏差；独立 Architecture/Security/QA PASS。
 - M3-2：真实 MySQL CLI E2E；独立 Architecture/Security/QA PASS。
 - M3-4：345 个生成式检测 case（210 正/135 负）与 5×100 脱敏不变量；仅合成评测，不是生产准确率。
 - v1.0.1：WAL 目标拒绝修复；release binary 黑盒验证拒绝写入且主文件/行不变；发行资产公开下载后复核 SHA-256。
 - v1.0.0 最终验收：独立 Review PASS，无未解决 P0/P1；发行资产在公开下载后复核 SHA-256。
 
-证据入口：[Feature Matrix](docs/feature-matrix.md)、[测试计划](docs/test-plan.md)、[M3 验收](docs/m3/acceptance-matrix.md)、[v1.0.1 验收](docs/releases/v1.0.1-acceptance.md)。
+证据入口：[Feature Matrix](docs/feature-matrix.md)、[测试计划](docs/test-plan.md)、[M3 验收](docs/m3/acceptance-matrix.md)、[v1.1.0 验收](docs/releases/v1.1.0-acceptance.md)。
 
 ## Contributors / 项目贡献者
 
@@ -138,6 +137,7 @@ SQLite 快速开始见 [Quick Start](docs/guides/quickstart.md)；MySQL 见 [MyS
 - [操作指南与教程](docs/guides/README.md)
 - [架构设计](docs/architecture.md) / [共享契约](docs/contracts.md)
 - [Feature Matrix](docs/feature-matrix.md) / [测试计划](docs/test-plan.md)
+- [v1.1.0 发行说明](docs/releases/v1.1.0.md) / [验收记录](docs/releases/v1.1.0-acceptance.md)
 - [v1.0.1 发行说明](docs/releases/v1.0.1.md) / [验收记录](docs/releases/v1.0.1-acceptance.md)
 - [v1.0.0 发行说明](docs/releases/v1.0.0.md) / [验收记录](docs/releases/v1.0.0-acceptance.md)
 - [M3 进度](docs/m3/progress.md) / [验收矩阵](docs/m3/acceptance-matrix.md)
