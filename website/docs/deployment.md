@@ -33,7 +33,7 @@ Vite `base` 为 `/maskriver/`，适用于 `https://haoyuehx.github.io/maskriver/
 
 ## GitHub Pages
 
-工作流：`.github/workflows/website.yml`
+`.github/workflows/website.yml` 负责构建和测试。主线部署由 `.github/workflows/website-deploy.yml` 调用同一套检查，通过后发布到 GitHub Pages。
 
 - PR：构建、类型检查、ESLint、Playwright 测试，不上传部署。
 - push 到 `main`：在测试通过后上传 Pages artifact 并部署；功能分支只跑构建和浏览器测试，不发布生产 Pages。
